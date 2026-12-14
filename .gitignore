@@ -1,0 +1,6 @@
+# Keep raw CAD drawings private / out of version control
+*.dxf
+*.DXF
+
+# OS & editor clutter
+.DS_Store

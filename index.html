@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kenflip Lab — Kendama Shape Physics &amp; Trick Simulator</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Studio Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <path d="M14 2L16.5 7V11L24 9.5V16.5L16.5 15V22L19 26H9L11.5 22V15L4 16.5V9.5L11.5 11V7L14 2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <circle cx="14" cy="14" r="2.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Kenflip Lab</h1>
+          <p class="brand-sub">CAD-Accurate Kendama Trick &amp; Shape Comparator</p>
+        </div>
+      </div>
+
+      <!-- Primary Lab Mode Switcher -->
+      <nav class="segmented primary-modes" id="labModeGroup" aria-label="Simulation mode">
+        <button class="seg-btn active" data-lab="kenflip">End-Over-End</button>
+        <button class="seg-btn" data-lab="multiaxis">Multi-Axis 3D</button>
+        <button class="seg-btn" data-lab="lunar">Lunar Balance</button>
+      </nav>
+
+      <!-- Secondary View & Motion Controls -->
+      <div class="topbar-right">
+        <nav class="segmented" id="viewModeGroup" aria-label="Layout mode">
+          <button class="seg-btn active" data-view="side-by-side">Side-by-Side</button>
+          <button class="seg-btn" data-view="overlay">Overlay</button>
+          <button class="seg-btn" data-view="strobe" id="btnStrobe">Strobe</button>
+        </nav>
+
+        <nav class="segmented" id="motionModeGroup" aria-label="Motion path">
+          <button class="seg-btn active" data-motion="toss">Toss Arc</button>
+          <button class="seg-btn" data-motion="inplace">In-Place</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left: Visualization Stage + Playback Bar -->
+      <main class="stage-column">
+        <!-- Shape Toggle Pills + Quick Visual Toggles -->
+        <div class="stage-toolbar">
+          <div class="shape-pills" id="shapePills"></div>
+
+          <div class="visual-toggles">
+            <label class="chip-toggle" id="wrapToggleXray" title="Show DXF internal cavities (cup scoops & base holes)">
+              <input type="checkbox" id="toggleXray" checked />
+              <span>X-Ray Cavities</span>
+            </label>
+            <label class="chip-toggle" id="wrapToggleTrails" title="Show glowing motion trails">
+              <input type="checkbox" id="toggleTrails" checked />
+              <span>Trails</span>
+            </label>
+            <label class="chip-toggle" id="wrapToggleVectors" title="Show per-axis & cumulative launch force/impulse vectors">
+              <input type="checkbox" id="toggleVectors" checked />
+              <span>Force Vectors</span>
+            </label>
+            <label class="chip-toggle" title="Show Center of Mass & physical guides">
+              <input type="checkbox" id="toggleGuides" checked />
+              <span>Guides &amp; CoM</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Main Canvas -->
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="simCanvas"></canvas>
+          <div class="canvas-hud" id="canvasHud"></div>
+        </div>
+
+        <!-- Playback & Timeline Controls -->
+        <div class="playback-bar" id="playbackBar">
+          <button class="icon-btn primary" id="btnPlayPause" title="Play / Pause (Space)">
+            <svg id="iconPause" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            <svg id="iconPlay" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="display:none"><path d="M6 4l15 8-15 8V4z"/></svg>
+          </button>
+          <button class="icon-btn" id="btnRestart" title="Restart (R)">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+          <button class="icon-btn" id="btnRepeat" title="Repeat playback (Off: stops at last frame; On: loops)" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          </button>
+
+          <div class="timeline-wrap">
+            <input type="range" id="timelineSlider" min="0" max="1000" value="0" />
+            <div class="timeline-meta">
+              <span id="timeReadout">t = 0.000 s</span>
+              <span id="phaseReadout">0% of airtime</span>
+            </div>
+          </div>
+
+          <div class="speed-group" id="speedGroup" title="Playback speed">
+            <button class="speed-btn" data-speed="0.1">0.1×</button>
+            <button class="speed-btn active" data-speed="0.25">0.25×</button>
+            <button class="speed-btn" data-speed="0.5">0.5×</button>
+            <button class="speed-btn" data-speed="1">1×</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right: Physics Controls & Shape Comparison Inspector -->
+      <aside class="inspector">
+        <!-- MODE 1: End-Over-End Kenflip Controls -->
+        <section class="panel" id="panelKenflip">
+          <div class="panel-header">
+            <h2>End-Over-End Flip</h2>
+            <span class="badge">Kenflip</span>
+          </div>
+
+          <div class="preset-grid" id="presetGrid">
+            <button class="preset-btn active" data-preset="single">Single Flip</button>
+            <button class="preset-btn" data-preset="double">Double Flip</button>
+            <button class="preset-btn" data-preset="float">High Float</button>
+            <button class="preset-btn" data-preset="whip">Fast Low Whip</button>
+          </div>
+
+          <div class="control-row">
+            <label for="compareBasis">Comparison Basis</label>
+            <select id="compareBasis">
+              <option value="same-impulse" selected>Same Flick Impulse (Real Speed Diff)</option>
+              <option value="same-omega">Same Spin Rate (Pure Geometry)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <label for="massMode">Wood Weighting</label>
+            <select id="massMode">
+              <option value="same-density" selected>Same Wood Density (0.70 g/cm³ Maple)</option>
+              <option value="equal-mass">Weight-Matched Kens (75.0 g Each)</option>
+            </select>
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label">
+              <span>Flick Impulse</span>
+              <span class="mono" id="impulseVal">100%</span>
+            </div>
+            <input type="range" id="impulseSlider" min="40" max="260" step="2" value="100" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label">
+              <span>Toss Height</span>
+              <span class="mono" id="tossHeightVal">32 cm</span>
+            </div>
+            <input type="range" id="tossHeightSlider" min="12" max="65" step="1" value="32" />
+          </div>
+
+          <div class="slider-control" id="strobeCountRow" style="display:none">
+            <div class="slider-label">
+              <span>Strobe Exposures</span>
+              <span class="mono" id="strobeCountVal">9 frames</span>
+            </div>
+            <input type="range" id="strobeCountSlider" min="5" max="15" step="1" value="9" />
+          </div>
+        </section>
+
+        <!-- MODE 2: Multi-Axis 3D Flip Controls -->
+        <section class="panel" id="panelMultiAxis" style="display:none">
+          <div class="panel-header">
+            <h2>Multi-Axis 3D Flip</h2>
+            <span class="badge">Euler 3D</span>
+          </div>
+
+          <div class="control-row">
+            <label>Starting Position</label>
+            <div class="preset-grid" id="startPosGrid">
+              <button class="preset-btn active" data-startpos="ken_grip">Ken Grip</button>
+              <button class="preset-btn" data-startpos="lunar">Lunar Lander</button>
+              <button class="preset-btn" data-startpos="lighthouse">Lighthouse</button>
+              <button class="preset-btn" data-startpos="tap">Tap</button>
+            </div>
+            <p class="pos-hint" id="startPosHint">Hand grips sword — full 3-axis KenFlip, Kenflop &amp; Barrel Roll authority</p>
+          </div>
+
+          <!-- Standard Impulse Controls (Ken Grip / Lunar / Lighthouse) -->
+          <div id="multiGripControls" class="sub-stack">
+            <div class="preset-grid" id="multiPresetGrid">
+              <button class="preset-btn active" data-mpreset="twister">KenFlip + Barrel</button>
+              <button class="preset-btn" data-mpreset="barrel">Kenflop</button>
+              <button class="preset-btn" data-mpreset="diagonal">Diagonal 3-Axis</button>
+              <button class="preset-btn" data-mpreset="dzhanibekov">Axis Instability</button>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>KenFlip (Z-axis)</span>
+                <span class="mono" id="lzVal">100%</span>
+              </div>
+              <input type="range" id="lzSlider" min="-500" max="500" step="5" value="100" />
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Kenflop (X-axis)</span>
+                <span class="mono" id="lxVal">0%</span>
+              </div>
+              <input type="range" id="lxSlider" min="-500" max="500" step="5" value="0" />
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label">
+                <span id="lyLabel">Barrel Roll (Y-axis)</span>
+                <span class="mono" id="lyVal">35%</span>
+              </div>
+              <input type="range" id="lySlider" min="-1200" max="1200" step="10" value="35" />
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Toss Height</span>
+                <span class="mono" id="tossHeight3dVal">36 cm</span>
+              </div>
+              <input type="range" id="tossHeight3dSlider" min="15" max="65" step="1" value="36" />
+            </div>
+          </div>
+
+          <!-- Tap Mode Controls (Orientation + Contact Point + 3D Force Vector) -->
+          <div id="multiTapControls" class="sub-stack" style="display:none">
+            <div class="sub-heading">Starting Orientation</div>
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Start Pitch (KenFlip)</span>
+                <span class="mono" id="tapPitchVal">35°</span>
+              </div>
+              <input type="range" id="tapPitchSlider" min="-180" max="180" step="5" value="35" />
+            </div>
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Start Roll (Kenflop)</span>
+                <span class="mono" id="tapRollVal">0°</span>
+              </div>
+              <input type="range" id="tapRollSlider" min="-180" max="180" step="5" value="0" />
+            </div>
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Start Spin (Barrel)</span>
+                <span class="mono" id="tapYawVal">0°</span>
+              </div>
+              <input type="range" id="tapYawSlider" min="-180" max="180" step="5" value="0" />
+            </div>
+
+            <div class="sub-heading">Tap Contact Point</div>
+            <div class="zone-grid" id="tapZoneGrid">
+              <button class="preset-btn active" data-zone="base">Base Cup</button>
+              <button class="preset-btn" data-zone="slip">Slip Stop</button>
+              <button class="preset-btn" data-zone="com">Handle/CoM</button>
+              <button class="preset-btn" data-zone="big">Big Cup</button>
+              <button class="preset-btn" data-zone="small">Small Cup</button>
+              <button class="preset-btn" data-zone="spike">Spike Tip</button>
+            </div>
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Along Sword (Base → Spike)</span>
+                <span class="mono" id="tapSwordVal">3%</span>
+              </div>
+              <input type="range" id="tapSwordSlider" min="0" max="100" step="1" value="3" />
+            </div>
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Across Sarado (Small → Big)</span>
+                <span class="mono" id="tapSaradoVal">0%</span>
+              </div>
+              <input type="range" id="tapSaradoSlider" min="-100" max="100" step="2" value="0" />
+            </div>
+
+            <div class="sub-heading">Tap Force Vector (World)</div>
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Force X (Left / Right)</span>
+                <span class="mono" id="tapFxVal">0%</span>
+              </div>
+              <input type="range" id="tapFxSlider" min="-300" max="300" step="5" value="0" />
+            </div>
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Force Y (Up / Down)</span>
+                <span class="mono" id="tapFyVal">140%</span>
+              </div>
+              <input type="range" id="tapFySlider" min="-300" max="300" step="5" value="140" />
+            </div>
+            <div class="slider-control">
+              <div class="slider-label">
+                <span>Force Z (Front / Back)</span>
+                <span class="mono" id="tapFzVal">0%</span>
+              </div>
+              <input type="range" id="tapFzSlider" min="-300" max="300" step="5" value="0" />
+            </div>
+          </div>
+
+          <div class="control-row">
+            <label for="compareBasis3d">Comparison Basis</label>
+            <select id="compareBasis3d">
+              <option value="same-impulse" selected>Same 3D Flick Impulse (Real Euler Diff)</option>
+              <option value="same-omega">Same Initial Spin Vector</option>
+            </select>
+          </div>
+
+          <div class="btn-row">
+            <button class="action-btn" id="btnResetCam">Reset 3D Camera</button>
+          </div>
+        </section>
+
+        <!-- MODE 3: Lunar Balance & Tilt Controls -->
+        <section class="panel" id="panelLunar" style="display:none">
+          <div class="panel-header">
+            <h2>Lunar Balance &amp; Tilt</h2>
+            <span class="badge">Static &amp; Tip</span>
+          </div>
+
+          <div class="preset-grid" id="lunarCupGroup">
+            <button class="preset-btn active" data-cup="big">Big Cup Lunar</button>
+            <button class="preset-btn" data-cup="small">Small Cup Lunar</button>
+          </div>
+
+          <div class="preset-grid" id="lunarModeGroup">
+            <button class="preset-btn active" data-lmode="equilibrium">Natural Equilibrium</button>
+            <button class="preset-btn" data-lmode="manual">Manual Tilt Test</button>
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label">
+              <span>Test Tilt Angle (Spike Down)</span>
+              <span class="mono" id="lunarTiltVal">26.0°</span>
+            </div>
+            <input type="range" id="lunarTiltSlider" min="0" max="65" step="0.5" value="26" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label">
+              <span>Tama Diameter</span>
+              <span class="mono" id="tamaDiaVal">62.0 mm</span>
+            </div>
+            <input type="range" id="tamaDiaSlider" min="58" max="64" step="0.5" value="62" />
+          </div>
+
+          <div class="btn-row">
+            <button class="action-btn primary" id="btnLunarDrop">Release &amp; Test Balance</button>
+          </div>
+        </section>
+
+        <!-- Live Comparison Telemetry -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2 id="telemetryHeading">Live Flip Telemetry</h2>
+            <span class="hint">from DXF geometry</span>
+          </div>
+          <div class="telemetry-cards" id="telemetryCards"></div>
+        </section>
+
+        <!-- Comparative Metric Bars -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2 id="metricsHeading">Shape Physics Breakdown</h2>
+          </div>
+          <div class="metric-bars" id="metricBars"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
